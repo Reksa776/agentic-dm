@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="1350" viewBox="0 0 1080 1350" fill="none">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1080" y2="1350" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#1D1713"/>
+      <stop offset="0.55" stop-color="#3A2A20"/>
+      <stop offset="1" stop-color="#120F0D"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="0" cy="0" r="1" gradientTransform="translate(760 380) rotate(130) scale(620 620)" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#D9A066" stop-opacity="0.55"/>
+      <stop offset="1" stop-color="#D9A066" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="glow2" cx="0" cy="0" r="1" gradientTransform="translate(260 1040) rotate(-40) scale(520 520)" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#8C5A3C" stop-opacity="0.5"/>
+      <stop offset="1" stop-color="#8C5A3C" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="1080" height="1350" fill="url(#bg)"/>
+  <rect width="1080" height="1350" fill="url(#glow)"/>
+  <rect width="1080" height="1350" fill="url(#glow2)"/>
+  <circle cx="872" cy="212" r="150" stroke="#F5E6D3" stroke-opacity="0.12" stroke-width="1.5"/>
+  <circle cx="872" cy="212" r="240" stroke="#F5E6D3" stroke-opacity="0.08" stroke-width="1.5"/>
+  <circle cx="196" cy="1148" r="190" stroke="#F5E6D3" stroke-opacity="0.1" stroke-width="1.5"/>
+  <path d="M120 640C250 560 340 720 470 630C600 540 690 690 820 600C910 537 980 570 1040 520" stroke="#F5E6D3" stroke-opacity="0.16" stroke-width="2" stroke-linecap="round"/>
+  <path d="M80 700C210 620 300 780 430 690C560 600 650 750 780 660C870 597 940 630 1000 580" stroke="#F5E6D3" stroke-opacity="0.08" stroke-width="2" stroke-linecap="round"/>
+  <rect x="72" y="72" width="936" height="1206" rx="28" stroke="#F5E6D3" stroke-opacity="0.14" stroke-width="2" stroke-dasharray="10 14"/>
+  <g opacity="0.5">
+    <rect x="96" y="1230" width="72" height="4" rx="2" fill="#D9A066"/>
+    <text x="184" y="1238" fill="#F5E6D3" fill-opacity="0.6" font-family="Inter, Helvetica, Arial, sans-serif" font-size="22" letter-spacing="4">AI VISUAL PLACEHOLDER</text>
+  </g>
+</svg>

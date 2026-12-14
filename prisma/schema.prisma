@@ -1,0 +1,302 @@
+// AI Marketing Lab — data model
+// Multi-tenant boundary: every tenant-owned row reaches a Client (directly or via Campaign).
+// Application code must always scope queries by the active clientId.
+// Users reach tenants only through ClientMember; the API verifies membership
+// on every request instead of trusting a caller-supplied clientId.
+//
+// Target database: MySQL 8.0+ / MariaDB 10.6+.
+// - Long free text uses @db.Text (TEXT, 64 KB) to keep rows compact.
+// - Indexed String columns use explicit VarChar lengths so composite indexes
+//   stay within InnoDB's key limits.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+// ---------------------------------------------------------------------------
+// Enums
+// ---------------------------------------------------------------------------
+
+enum SocialPlatform {
+  INSTAGRAM
+  TIKTOK
+  LINKEDIN
+}
+
+enum CampaignFormat {
+  IG_CAROUSEL
+  SINGLE_POST
+  TIKTOK_REELS_SCRIPT
+}
+
+enum CampaignStatus {
+  QUEUED
+  RESEARCHING
+  GENERATING
+  QA_REVIEW
+  READY
+  APPROVED
+  SCHEDULED
+  PUBLISHED
+  FAILED
+}
+
+enum ClientRole {
+  OWNER
+  MEMBER
+}
+
+enum SprintScope {
+  SOCIAL_SPRINT
+  ECOMMERCE_SPRINT
+  FULL_AGENCY_SPRINT
+}
+
+enum SprintStatus {
+  QUEUED
+  RUNNING
+  AWAITING_CEO_APPROVAL
+  APPROVED_EXECUTING
+  COMPLETED
+  REVISION_REQUESTED
+  FAILED
+}
+
+// ---------------------------------------------------------------------------
+// Tenant
+// ---------------------------------------------------------------------------
+
+model Client {
+  id       String @id @default(cuid())
+  slug     String @unique @db.VarChar(120)
+  name     String
+  industry String
+
+  // Visual identity
+  logoUrl        String?
+  primaryColor   String  @default("#111111")
+  secondaryColor String  @default("#F5F5F5")
+  fontFamily     String  @default("Inter")
+
+  // Brand DNA — loaded by the Orchestrator before every generation run
+  toneOfVoice    String @db.Text
+  targetAudience String @db.Text
+  bannedWords    Json
+  products       Json
+
+  timezone String @default("Asia/Jakarta")
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  socialAccounts  SocialAccount[]
+  campaigns       Campaign[]
+  winningPatterns WinningPattern[]
+  members         ClientMember[]
+  sprints         AgencySprint[]
+
+  @@map("clients")
+}
+
+// ---------------------------------------------------------------------------
+// Auth & tenant membership
+// ---------------------------------------------------------------------------
+
+model User {
+  id           String   @id @default(cuid())
+  email        String   @unique @db.VarChar(191)
+  name         String   @db.VarChar(120)
+  // scrypt$N$r$p$<salt base64url>$<hash base64url>
+  passwordHash String   @db.VarChar(255)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  memberships    ClientMember[]
+  createdSprints AgencySprint[]
+
+  @@map("users")
+}
+
+model ClientMember {
+  id        String     @id @default(cuid())
+  userId    String
+  clientId  String
+  role      ClientRole @default(MEMBER)
+  createdAt DateTime   @default(now())
+
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  client Client @relation(fields: [clientId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, clientId])
+  @@index([clientId])
+  @@map("client_members")
+}
+
+// ---------------------------------------------------------------------------
+// Publishing
+// ---------------------------------------------------------------------------
+
+model SocialAccount {
+  id       String         @id @default(cuid())
+  clientId String
+  platform SocialPlatform
+
+  accountName       String  @db.VarChar(120)
+  platformAccountId String?
+
+  // AES-256-GCM ciphertext (v1:<iv>:<authTag>:<payload>) — never plaintext.
+  encryptedAccessToken String    @db.Text
+  tokenExpiresAt       DateTime?
+  isActive             Boolean   @default(true)
+  lastSyncedAt         DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  client Client @relation(fields: [clientId], references: [id], onDelete: Cascade)
+
+  @@unique([clientId, platform, accountName])
+  @@index([clientId, isActive])
+  @@map("social_accounts")
+}
+
+// ---------------------------------------------------------------------------
+// Campaign pipeline
+// ---------------------------------------------------------------------------
+
+model Campaign {
+  id       String @id @default(cuid())
+  clientId String
+
+  briefPrompt String         @db.Text
+  format      CampaignFormat
+  status      CampaignStatus @default(QUEUED)
+
+  scheduledAt DateTime?
+  publishedAt DateTime?
+
+  // Copywriter output
+  caption  String? @db.Text
+  hashtags Json?
+
+  // Researcher output (trends, sources, suggested hooks)
+  researchData Json?
+
+  // Append-only agent trace rendered in the Live Agent & QA Stream
+  agentLogs Json?
+
+  qaScore         Float?
+  qaRevisionCount Int    @default(0)
+
+  // Publisher output
+  externalPostId String?
+  failureReason  String? @db.Text
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  client          Client           @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  slides          CampaignSlide[]
+  winningPatterns WinningPattern[]
+  agencySprint    AgencySprint?
+
+  @@index([clientId, status, createdAt])
+  @@index([status, scheduledAt])
+  @@map("campaigns")
+}
+
+model CampaignSlide {
+  id          String @id @default(cuid())
+  campaignId  String
+  slideNumber Int
+
+  headline     String
+  bodyText     String @db.Text
+  visualPrompt String @db.Text
+
+  // Visual pipeline: AI background -> branded HTML/Satori composite
+  rawBackgroundUrl String?
+  finalRenderedUrl String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  campaign Campaign @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+
+  @@unique([campaignId, slideNumber])
+  @@index([campaignId])
+  @@map("campaign_slides")
+}
+
+// ---------------------------------------------------------------------------
+// Virtual office: AI agency sprints
+// ---------------------------------------------------------------------------
+
+/**
+ * One CEO directive handled by the AI organization. `departmentStates` keeps the
+ * per-room status plus the three-way debate transcript so the Virtual Office can
+ * render progress and open a room inspector without extra tables.
+ */
+model AgencySprint {
+  id              String @id @default(cuid())
+  clientId        String
+  createdByUserId String
+
+  ceoDirective String       @db.Text
+  sprintScope  SprintScope
+  status       SprintStatus @default(QUEUED)
+
+  // Room currently being worked on (team id), used by the live floorplan.
+  activeRoom String? @db.VarChar(64)
+
+  // { [teamId]: RoomState } — see src/lib/ai/organization/schemas.ts
+  departmentStates Json
+
+  // Compiled by the AI Operations Manager for CEO approval.
+  managerReport Json?
+  ceoFeedback   String? @db.Text
+
+  // Filled in Fase 3 when the CEO accepts and content moves to the Studio Lab.
+  linkedCampaignId String? @unique
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  client    Client   @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  createdBy User     @relation(fields: [createdByUserId], references: [id], onDelete: Cascade)
+  campaign  Campaign? @relation(fields: [linkedCampaignId], references: [id], onDelete: SetNull)
+
+  @@index([clientId, status, createdAt])
+  @@index([createdByUserId])
+  @@map("agency_sprints")
+}
+
+// ---------------------------------------------------------------------------
+// Long-term memory
+// ---------------------------------------------------------------------------
+
+model WinningPattern {
+  id       String @id @default(cuid())
+  clientId String
+
+  patternSummary  String @db.Text
+  metricHighlight String
+
+  // Optional: a pattern can be distilled from a campaign or entered manually.
+  // Unique (MySQL allows multiple NULLs) so one campaign yields one pattern,
+  // even across concurrent workers.
+  sourceCampaignId String? @unique
+
+  createdAt DateTime @default(now())
+
+  client         Client    @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  sourceCampaign Campaign? @relation(fields: [sourceCampaignId], references: [id], onDelete: SetNull)
+
+  @@index([clientId, createdAt])
+  @@map("winning_patterns")
+}

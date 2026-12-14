@@ -1,0 +1,175 @@
+@import "tailwindcss";
+
+:root {
+  --background: #080a09;
+  --foreground: #e8ede8;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --font-sans: var(--font-geist-sans);
+  --font-mono: var(--font-geist-mono);
+}
+
+html {
+  color-scheme: dark;
+}
+
+body {
+  background: var(--background);
+  color: var(--foreground);
+  font-family: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+}
+
+::selection {
+  background: #d9f27d;
+  color: #080a09;
+}
+
+* {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.14) transparent;
+}
+
+*::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+*::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+*::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.12);
+  border-radius: 999px;
+}
+
+*::-webkit-scrollbar-thumb:hover {
+  background: rgba(255, 255, 255, 0.2);
+}
+
+@keyframes soft-pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.45;
+  }
+}
+
+.animate-soft-pulse {
+  animation: soft-pulse 1.8s ease-in-out infinite;
+}
+
+/* ---------------------------------------------------------------------- */
+/* Virtual Office — light 2.5D floorplan motion                           */
+/* ---------------------------------------------------------------------- */
+
+.office-floor {
+  background-image:
+    linear-gradient(rgba(255, 255, 255, 0.022) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.022) 1px, transparent 1px);
+  background-size: 34px 34px;
+  background-position: center;
+}
+
+@keyframes flow-dash {
+  to {
+    stroke-dashoffset: -28;
+  }
+}
+
+.animate-flow {
+  animation: flow-dash 1.8s linear infinite;
+}
+
+@keyframes room-glow {
+  0%,
+  100% {
+    box-shadow:
+      0 0 0 1px rgba(217, 242, 125, 0.2),
+      0 0 22px rgba(217, 242, 125, 0.08);
+  }
+  50% {
+    box-shadow:
+      0 0 0 1px rgba(217, 242, 125, 0.42),
+      0 0 38px rgba(217, 242, 125, 0.2);
+  }
+}
+
+.animate-room-glow {
+  animation: room-glow 2.6s ease-in-out infinite;
+}
+
+@keyframes bubble-in {
+  from {
+    opacity: 0;
+    transform: translateY(5px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.animate-bubble-in {
+  animation: bubble-in 0.3s ease-out both;
+}
+
+@keyframes badge-pulse {
+  0% {
+    box-shadow: 0 0 0 0 rgba(217, 242, 125, 0.32);
+  }
+  70% {
+    box-shadow: 0 0 0 10px rgba(217, 242, 125, 0);
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgba(217, 242, 125, 0);
+  }
+}
+
+.animate-badge-pulse {
+  animation: badge-pulse 2s ease-out infinite;
+}
+
+@keyframes drawer-in {
+  from {
+    transform: translateX(100%);
+  }
+  to {
+    transform: translateX(0);
+  }
+}
+
+.animate-drawer-in {
+  animation: drawer-in 0.28s cubic-bezier(0.22, 0.61, 0.36, 1) both;
+}
+
+@keyframes avatar-idle {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-1.5px);
+  }
+}
+
+.animate-avatar-idle {
+  animation: avatar-idle 3.2s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-flow,
+  .animate-room-glow,
+  .animate-bubble-in,
+  .animate-badge-pulse,
+  .animate-drawer-in,
+  .animate-avatar-idle,
+  .animate-soft-pulse {
+    animation: none !important;
+  }
+}
